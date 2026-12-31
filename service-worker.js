@@ -1,22 +1,13 @@
-const CACHE_NAME = 'ibjlv-escalas-2026-v1';
-const urlsToCache = [
-  '.',
-  'index.html',
-  'manifest.json',
-  'logo-ibjlv.png',
-  'icons/icon-192x192.png',
-  'icons/icon-512x512.png'
-];
-
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache)).then(() => self.skipWaiting()));
-});
-
+// Versao 2027: aposenta o cache antigo (que prendia alguns celulares na
+// versao anterior e so funcionava em modo anonimo). Limpa todos os caches,
+// desregistra o service worker e recarrega as paginas abertas uma vez.
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.map(key => key !== CACHE_NAME ? caches.delete(key) : null))).then(() => self.clients.claim()));
-});
-
-self.addEventListener('fetch', e => {
-  if (e.request.url.startsWith('chrome-extension://')) return;
-  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(response => caches.open(CACHE_NAME).then(cache => {cache.put(e.request, response.clone()); return response;}))));
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+    await self.registration.unregister();
+    const clients = await self.clients.matchAll({ type: 'window' });
+    clients.forEach(c => c.navigate(c.url));
+  })());
 });
